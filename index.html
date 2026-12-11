@@ -391,10 +391,12 @@ function show(i){ if(!items.length) return; cur=(i+items.length)%items.length; c
  document.querySelectorAll('.strip button').forEach((e,j)=>e.classList.toggle('cur',j===cur));
 }
 const HIDE=new Set(['claude','solo test']);
+// volunteers who changed their --who: old name (lowercase, letters and digits only) -> new one, so they keep one horse
+const ALIAS={evilhag:'kassevilhag'};
 function drawBoard(people){
  const t={};
  for(const p of people){const name=String(p.who||'').replace(/\s*\(.*$/,'').trim(); const low=name.toLowerCase(); const k=low.replace(/[^a-z0-9]+/g,'');
-  if(!k||HIDE.has(low)||/^claude (pilot|worker)\b/.test(low)) continue; const e=t[k]||(t[k]={name,done:0,day:0,last:0});
+  if(!k||HIDE.has(low)||/^claude (pilot|worker)\b/.test(low)) continue; const key=ALIAS[k]||k; const e=t[key]||(t[key]={name,done:0,day:0,last:0}); if(key===k) e.name=name;
   e.done+=p.done||0; e.day+=p.done_24h||0; const l=Date.parse(p.last||0)||0; if(l>e.last) e.last=l}
  const rows=Object.values(t).filter(e=>e.done>0).sort((a,b)=>b.done-a.done); if(!rows.length) return;
  const top=rows[0].done, now=Date.now();
