@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Market day, live</title>
+<meta name="description" content="Live view of the Newspaper-scans volunteer project: market price reports from 1870-1922 small-town newspapers, shown as volunteers' AI readers transcribe them.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@800;900&family=Oswald:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Old+Standard+TT:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a small-town front page from 1890, set by hand, run off this minute.
+   IDEA: the page itself is the newspaper; each finished issue becomes today's lead story.
+   PICTURE: the real market-report clipping from the Library of Congress scan, with the whole page beside it.
+   COLOUR and TYPE: newsprint and press-black ink, one dull red for "live"; blackletter nameplate, Old Standard for everything else.
+   LAYOUT: nameplate with two ears, dateline between double rules, clipping and story in ruled columns, roll of honour below. */
+:root{color-scheme:light;--np:#ddcfae;--np2:#d3c39f;--card:#e6dabd;--ink:#2a2219;--soft:#5a4d3a;--rule:#3a3024;--hair:#a8976f;--red:#8a2a1c;
+ --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .27 0 0 0 0 .15 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+ --fibres:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='600'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.008 .03' numOctaves='4'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .35 0 0 0 0 .2 0 0 0 .5 -.12'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E")}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color:var(--ink);font:17px/1.45 "Old Standard TT",Georgia,serif;overflow-x:clip;
+ background:var(--grain),var(--fibres),radial-gradient(ellipse at 50% 30%,transparent 45%,#7a603433 100%),var(--np);background-attachment:fixed}
+.sheet{max-width:1360px;margin:0 auto;padding:14px max(3vw,14px) 30px}
+a{color:inherit}
+.sc{font-variant:small-caps;letter-spacing:.06em}
+
+/* nameplate */
+.plate{display:grid;grid-template-columns:minmax(150px,1fr) auto minmax(150px,1fr);align-items:center;gap:14px;padding-bottom:6px}
+.ear{border:1px solid var(--rule);padding:8px 10px;text-align:center;font-size:13px;line-height:1.3;align-self:center;max-width:250px}
+.ear.r{justify-self:end}
+.ear b{display:block;font-size:15px}
+h1{margin:0;text-align:center;font:900 clamp(38px,6.4vw,86px)/1 "Playfair Display",Georgia,serif;letter-spacing:-.01em;white-space:nowrap}
+.date{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;border-top:3px double var(--rule);border-bottom:3px double var(--rule);padding:4px 2px;font-size:14px}
+.deck{text-align:center;padding:12px 0 10px;border-bottom:1px solid var(--rule)}
+.deck p{margin:0 auto 6px;max-width:760px;font-style:italic;font-size:clamp(17px,1.7vw,20px);line-height:1.35;text-wrap:balance}
+.links{font-size:15px;display:flex;justify-content:center;flex-wrap:wrap;gap:2px 0}
+.links a{text-decoration:none;border-bottom:1px solid var(--hair)}.links a:hover{border-color:var(--ink)}
+.links>*+*::before{content:"✦";margin:0 10px;font-size:10px;vertical-align:2px;color:var(--soft);display:inline-block}
+
+/* pace switch + progress, inside the ears */
+.mode{display:inline-flex;margin:4px 0 2px}
+.mode button{font:700 14px "Old Standard TT",serif;font-variant:small-caps;letter-spacing:.08em;min-height:36px;min-width:64px;padding:0 12px;border:1px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+.mode button+button{border-left:0}
+.mode button[aria-pressed=true]{background:var(--ink);color:var(--np)}
+.mode button[data-m=live][aria-pressed=true]{background:var(--red);border-color:var(--red)}
+.mode button[data-m=live][aria-pressed=true]::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--np);margin-right:6px;vertical-align:1px;animation:pulse 1.2s infinite}
+.mode button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.nowct{display:block;font:700 30px/1.1 "Oswald",sans-serif;margin:2px 0;text-shadow:0 0 10px #2fd8ff88}
+.mnote{display:block;font-style:italic;color:var(--soft)}
+@keyframes pulse{50%{opacity:.2}}
+.bar{height:5px;border:1px solid var(--ink);margin:5px 0 3px}.bar i{display:block;height:100%;background:var(--ink);width:0;transition:width .8s}
+.prog small{display:block;color:var(--soft)}
+
+/* the front page */
+main{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:0;margin-top:14px}
+.col{padding:0 18px}.col:first-child{padding-left:0}.col+.col{border-left:1px solid var(--rule)}.col:last-child{padding-right:0}
+.kicker{font:700 13px "Old Standard TT",serif;font-variant:small-caps;letter-spacing:.12em;border-bottom:1px solid var(--rule);padding-bottom:3px;margin:0 0 10px;display:flex;justify-content:space-between;gap:8px}
+.clip{position:relative;background:var(--card);border:1px solid var(--rule);min-height:min(66vh,620px);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.clip::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 40px #8a764a33}
+.clip img.big{max-width:100%;max-height:min(66vh,620px);object-fit:contain;opacity:0;transform:scale(1.015);transition:opacity .6s,transform 5.5s ease-out;filter:sepia(.45) brightness(.9) contrast(1.05);mix-blend-mode:multiply}
+.clip img.big.on{opacity:1;transform:scale(1)}
+.clip .wait{color:var(--soft);font-style:italic}
+.page{position:absolute;right:10px;bottom:10px;width:clamp(70px,9vw,110px);background:var(--card);border:1px solid var(--rule);box-shadow:3px 3px 0 #1b171222;z-index:1}
+.page img{display:block;width:100%;filter:sepia(.3)}.page b{position:absolute;border:2px solid var(--red);background:#8e231822}
+.proof{display:flex;flex-direction:column;gap:6px;max-height:calc(min(66vh,620px) + 30px);overflow:auto}
+.paper{font:700 clamp(24px,2.6vw,34px)/1.08 "Old Standard TT",Georgia,serif;margin:0;text-align:center;text-wrap:balance;text-transform:uppercase;letter-spacing:.01em}
+.paper a{text-decoration:none}.paper a:hover{text-decoration:underline;text-decoration-thickness:1px}
+.meta{text-align:center;font-variant:small-caps;letter-spacing:.06em;font-size:15px;color:var(--soft);border-bottom:1px solid var(--rule);padding-bottom:6px}
+.meta::after{content:"";display:block;width:40%;margin:8px auto 0;border-top:1px solid var(--rule)}
+.head{font:italic 400 19px/1.3 "Old Standard TT",serif;margin:2px 0 4px;text-align:center}
+table{border-collapse:collapse;width:100%;font-size:16px}
+td{padding:4px 0;vertical-align:bottom}
+td:first-child{position:relative;overflow:hidden}
+td:first-child::after{content:" . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .";position:absolute;white-space:nowrap;color:var(--hair);padding-left:6px}
+td.p{text-align:right;font-variant-numeric:tabular-nums;width:42%;overflow-wrap:anywhere;font-weight:700;padding-left:8px;background:transparent}
+td .g{color:var(--soft);font-size:14px;font-style:italic;font-weight:400}
+.by{margin-top:auto;padding-top:8px;border-top:3px double var(--rule);font-size:15px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-variant:small-caps;letter-spacing:.04em}
+.by b{color:var(--red)}
+.wide{grid-column:1/-1;border-top:3px double var(--rule);margin-top:16px;padding-top:8px}
+.strip{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px}
+.strip button{flex:none;scroll-snap-align:start;width:120px;height:92px;padding:0;border:1px solid var(--rule);background:var(--card);cursor:pointer;overflow:hidden}
+.strip button img{width:100%;height:100%;object-fit:cover;object-position:top;filter:sepia(.3);mix-blend-mode:multiply}
+.strip button.cur{outline:3px solid var(--red);outline-offset:-3px}
+.strip button:focus-visible{outline:3px solid var(--ink)}
+/* scoreboard: a stadium board printed in the sports pages */
+.sb-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:var(--ink);color:#f3ead4;padding:8px 14px;box-shadow:0 0 22px -6px var(--glow)}
+.sb-head h2{margin:0;font:700 clamp(26px,3vw,36px)/1 "Oswald",sans-serif;letter-spacing:.14em;text-transform:uppercase;text-shadow:0 0 12px #2fd8ff99}
+.sb-head .bnote{margin:0;color:#d9ccb0;font:400 13px/1.3 "IBM Plex Mono",monospace;text-align:right}
+.sb{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:0 22px;margin-top:8px}
+.sb table{width:100%;border-collapse:collapse;font:500 16px/1.2 "Oswald",sans-serif}
+.sb th{font:600 12px "Oswald",sans-serif;letter-spacing:.12em;text-transform:uppercase;text-align:left;color:var(--soft);border-bottom:2px solid var(--ink);padding:4px 6px}
+.sb td{padding:6px;border-bottom:1px solid var(--hair);vertical-align:middle}
+.sb tbody tr:nth-child(odd) td{background:#00000010}
+.sb td::after{content:none!important}
+.sb .rk{width:2.6em;text-align:center;font-weight:700;font-size:18px}
+.sb tr.top .rk{background:var(--ink)!important;color:#f3ead4}
+.sb .nm{max-width:0;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:"Old Standard TT",serif;font-weight:700;font-size:17px}
+.sb .n,.sb .t{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sb .n{font-size:20px;font-weight:700}
+.sb .t{color:#1d6b3a;font-weight:600}
+.sb .t.z{color:var(--soft);font-weight:400}
+.sb th.n,.sb th.t{text-align:right;font-size:12px}.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--red);margin-left:6px;vertical-align:1px}
+footer{margin-top:18px;border-top:1px solid var(--rule);padding-top:6px;color:var(--soft);font-size:13px;text-align:center}
+.note{font-size:14px;color:var(--soft);font-style:italic}
+/* backlight: the 1890 page lit from behind by the machine reading it */
+:root{--glow:#2fd8ff;--glow2:#8a5cff;--glowink:#0b5d73}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;
+ background:radial-gradient(55% 45% at 0% 0%,#2fd8ff30,transparent 70%),radial-gradient(50% 50% at 100% 100%,#8a5cff2a,transparent 70%),radial-gradient(40% 30% at 100% 0%,#2fd8ff18,transparent 70%)}
+h1{text-shadow:0 0 22px #2fd8ff55,0 0 2px #2fd8ff40}
+.date{box-shadow:0 1px 0 #2fd8ff40,0 -1px 0 #2fd8ff40}
+.clip{box-shadow:0 0 0 1px #2fd8ff70,0 0 28px -4px #2fd8ff88,0 0 90px -20px #8a5cffaa}
+.clip::before{content:"";position:absolute;left:0;right:0;height:90px;top:-90px;z-index:2;pointer-events:none;mix-blend-mode:screen;
+ background:linear-gradient(transparent,#2fd8ff22 60%,#2fd8ff99 97%,#e9fbff 99%,transparent);animation:scan 4.2s cubic-bezier(.45,0,.55,1) infinite}
+@keyframes scan{to{top:100%}}
+.page{box-shadow:0 0 0 1px #2fd8ff80,0 0 16px -2px #2fd8ff99}
+.page b{border-color:var(--glow);background:#2fd8ff30;box-shadow:0 0 8px var(--glow)}
+.proof{border-left:2px solid #2fd8ff99;padding-left:12px;box-shadow:-10px 0 22px -16px var(--glow)}
+.kicker span:last-child{font:500 11.5px "IBM Plex Mono",monospace;font-variant:normal;letter-spacing:.04em;color:var(--glowink);text-transform:uppercase}
+.kicker span:last-child::before{content:"▍";color:var(--glow);margin-right:4px;animation:blink 1.1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.by span:last-child{font:500 12px "IBM Plex Mono",monospace;font-variant:normal;color:var(--glowink)}
+.strip button.cur{outline-color:var(--glow);box-shadow:0 0 14px var(--glow)}
+.mnote{font:400 11.5px/1.35 "IBM Plex Mono",monospace;font-style:normal;color:var(--glowink)}
+.ear{box-shadow:0 0 18px -6px #2fd8ff99,inset 0 0 0 1px #2fd8ff30}
+.bar{box-shadow:0 0 8px -1px #2fd8ffaa}.bar i{background:linear-gradient(90deg,var(--ink),#145e72 70%,var(--glow));box-shadow:0 0 8px var(--glow)}
+
+.dot{box-shadow:0 0 6px var(--red)}
+@media(prefers-reduced-motion:reduce){.clip::before,.kicker span:last-child::before{animation:none;display:none}}
+@media(max-width:860px){.plate{grid-template-columns:1fr 1fr}.plate h1{grid-column:1/-1;grid-row:1}.ear{max-width:none}.ear.r{justify-self:stretch}
+ main{grid-template-columns:1fr}.col{padding:0}.col+.col{border-left:0;border-top:1px solid var(--rule);margin-top:14px;padding-top:10px}
+ .clip{min-height:48vh}.clip img.big{max-height:58vh}.proof{max-height:none}}
+@media(max-width:480px){h1{white-space:normal}.date span:nth-child(3){display:none}}
+@media(prefers-reduced-motion:reduce){.clip img.big{transition:opacity .3s;transform:none}.mode button::before{animation:none!important}}
+</style>
+</head>
+<body>
+<div class="sheet">
+<header>
+ <div class="plate">
+  <div class="ear prog"><span class="sc">Issues read so far</span><div class="bar"><i id="fill"></i></div><small id="progtxt">Counting…</small></div>
+  <h1>Market Day, Live</h1>
+  <div class="ear r"><span class="sc">Reading right now</span><b class="nowct" id="nowct">–</b><span class="mnote">volunteers at work · new clipping every 6 s</span></div>
+ </div>
+ <div class="date sc"><span id="volno">Vol. I</span><span id="today"></span><span>288,000 newspapers · 1870–1922</span><span>Price: free</span></div>
+ <div class="deck"><p>Volunteers' AI is reading 288,000 small-town newspapers (1870–1922) to build the first town-by-town record of what farm goods sold for. Watch the price reports come in.</p>
+  <nav class="links"><a href="https://nicholasdecker.substack.com/p/help-me-transcribe-every-newspaper">The project</a><a href="https://nicholasdecker.substack.com/">Nicholas Decker's Substack</a><a href="https://x.com/captgouda24">@captgouda24</a><a href="https://github.com/captgouda24/Newspaper-scans">Code &amp; data</a><span>Page by <a href="https://x.com/CursedGoo">@CursedGoo</a></span></nav></div>
+</header>
+<main>
+ <div class="col"><div class="kicker"><span>As printed</span><span>Library of Congress scan</span></div>
+  <div class="clip" id="clip"><span class="wait" id="wait">Fetching the latest finished issues…</span></div></div>
+ <div class="col"><div class="kicker"><span>As transcribed</span><span>Latest market report</span></div>
+  <div class="proof" id="proof"><p class="note">The clipping is the report as printed; this column is what the reader wrote down.</p></div></div>
+ <div class="wide"><div class="kicker"><span>Late editions</span><span>click one to hold it</span></div><div class="strip" id="strip" aria-label="Recent clippings"></div></div>
+ <section class="wide board" aria-labelledby="bh">
+  <div class="sb-head"><h2 id="bh">Scoreboard</h2><p class="bnote" id="bnote">Issues finished per volunteer</p></div>
+  <div class="sb" id="board"><p class="note">Loading…</p></div>
+ </section>
+</main>
+<footer>Page images: Library of Congress, <a href="https://chroniclingamerica.loc.gov/">Chronicling America</a>. Readings: the project's public <code>queue-state</code> branch. Brackets in a price mark a digit the reader was unsure of. A new clipping every 6 seconds, drawn from the latest finished issues.</footer>
+</div>
+<script>
+{
+const REPO='captgouda24/Newspaper-scans', RAW='https://raw.githubusercontent.com/'+REPO+'/queue-state/';
+const CHECK=20000, SLOW=6000, FLASH=1300, MAXQ=150;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const seen=new Set(), titles={}, items=[], liveQ=[];
+let cur=-1, pinned=false, pinTimer=null, mode='slow', first=true, busy=false;
+try{for(const [k,v] of Object.entries(JSON.parse(localStorage.getItem('mdl-titles')||'{}'))) if(typeof v==='string') titles[k]=v}catch(e){}
+
+const getJSON=p=>fetch(RAW+p+(p.includes('?')?'&':'?')+'t='+Date.now()).then(r=>r.ok?r.json():Promise.reject(new Error(p+' '+r.status)));
+function parseId(id){const m=/^ML_(\w+?)_(\d{4})(\d\d)(\d\d)e(\d+)/.exec(id)||[];return {lccn:m[1],date:m[2]?new Date(+m[2],+m[3]-1,+m[4]):null}}
+// paper names come from loc.gov in the background (one at a time, 6 s limit), never holding up the clippings
+const tq=[], tasked=new Set(); let tbusy=false;
+function wantTitle(lccn){ if(titles[lccn]||tasked.has(lccn)) return; tasked.add(lccn); tq.push(lccn); pumpTitles() }
+async function pumpTitles(){ if(tbusy||!tq.length) return; tbusy=true; const lccn=tq.shift();
+ try{const ac=new AbortController(), to=setTimeout(()=>ac.abort(),6000);
+  const j=await (await fetch('https://www.loc.gov/item/'+lccn+'/?fo=json&at=item.title',{signal:ac.signal})).json(); clearTimeout(to);
+  let t=j['item.title']??j.item?.title; if(Array.isArray(t)) t=t[0];
+  if(t&&typeof t==='object') t=t.title||Object.values(t).find(v=>typeof v==='string');
+  t=typeof t==='string'?t.trim():'';
+  if(t){titles[lccn]=t; try{localStorage.setItem('mdl-titles',JSON.stringify(titles))}catch(e){}
+   let hit=false; for(const it of items) if(it.info.lccn===lccn){it.t=t; hit=true}
+   if(hit){const a=document.querySelector('.paper a'); if(a&&items[cur]?.info.lccn===lccn) a.textContent=t}}
+ }catch(e){}
+ tbusy=false; setTimeout(pumpTitles,400)}
+const nameOf=lccn=>titles[lccn]||'Newspaper '+lccn;
+function crop(base,b,w){const p=.012,x0=Math.max(0,b[0]-p),y0=Math.max(0,b[1]-p),x1=Math.min(1,b[2]+p),y1=Math.min(1,b[3]+p);
+ return base+'/pct:'+[x0,y0,x1-x0,y1-y0].map(v=>(v*100).toFixed(2)).join(',')+'/!'+w+','+w+'/0/default.jpg'}
+
+async function loadTask(d,fresh){
+ const id=d.task_id, dir='results/market_local/'+id+'/';
+ try{const [iss,reg]=await Promise.all([getJSON(dir+'issue.json'),getJSON(dir+'regions.json')]);
+  const pages={}; for(const p of reg.pages||[]) pages[p.page_seq]=p.iiif_base;
+  const reps=(iss.reports||[]).filter(r=>r.bbox&&pages[r.page_seq]&&(r.rows||[]).length); if(!reps.length) return;
+  const info=parseId(id), t=nameOf(info.lccn); wantTitle(info.lccn); const reader=String(d.who||'a volunteer').replace(/\s*\(.*$/,'');
+  for(const r of reps.slice(0,3)) add({id,info,t,r,base:pages[r.page_seq],reader,when:Date.parse(d.done_at)||Date.now()},fresh);
+ }catch(e){}
+}
+function add(it,fresh){items.unshift(it); if(cur>=0) cur++; if(items.length>MAXQ) items.length=MAXQ;
+ drawStrip(); if(fresh){liveQ.push(it); liveQ.sort((a,b)=>a.when-b.when)} if(cur<0) show(0)}
+let LAG=0;
+function noteLag(){ if(mode==='live') $('mnote').textContent='real speed, replayed '+Math.max(1,Math.round(LAG/60000))+' min behind' }
+
+// raw.githubusercontent.com is cached for several minutes; in Live mode read status.json through the API instead
+// (fresh, but 60 requests an hour per visitor: at most one every 90 s, falling back to the cached copy)
+let lastApi=0, apiLeft=60;
+async function getStatus(){
+ if(mode==='live'&&apiLeft>5&&Date.now()-lastApi>=88000){ lastApi=Date.now();
+  try{const r=await fetch('https://api.github.com/repos/'+REPO+'/contents/status.json?ref=queue-state',{headers:{Accept:'application/vnd.github.raw+json'}});
+   apiLeft=+(r.headers.get('x-ratelimit-remaining')??apiLeft); if(r.ok) return await r.json()}catch(e){} }
+ return getJSON('status.json')}
+async function check(){
+ if(busy) return; busy=true;
+ try{const st=await getStatus(); drawProgress(st); if(st.people) drawBoard(st.people);
+  const done=(st.recent_done||[]).filter(d=>d.type==='market_local'&&d.items>0&&!seen.has(d.task_id))
+   .sort((a,b)=>Date.parse(a.done_at)-Date.parse(b.done_at));
+  for(const d of done) seen.add(d.task_id);
+  // replay delay: far enough behind that every report in this batch is still in the future
+  if(done.length){const need=Date.now()-Date.parse(done[0].done_at)+20000; if(need>LAG) LAG=need; noteLag()}
+  for(let i=0;i<done.length;i+=6) await Promise.all(done.slice(i,i+6).map(d=>loadTask(d,true)));
+  if(!items.length&&$('wait')) $('wait').textContent='No price reports in the latest batch yet; checking every 20 seconds.';
+  first=false;
+ }catch(e){ if($('wait')) $('wait').textContent='Could not reach GitHub just now; retrying.' }
+ busy=false;
+}
+function drawProgress(st){const m=st?.by_type?.market_local; if(!m) return;
+ const done=m.done||0, all=done+(m.ready||0)+(m.held||0)+(m.claimed||0)+(m.pilot||0)+(m.stale||0);
+ $('fill').style.width=(100*done/Math.max(1,all)).toFixed(1)+'%';
+ $('progtxt').textContent=done.toLocaleString()+' finished · '+(all-done).toLocaleString()+' to go';
+ $('volno').textContent='Vol. I · No. '+done.toLocaleString()}
+$('today').textContent=new Date().toLocaleDateString('en-US',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+
+function ago(d){const s=(Date.now()-d)/1000;return s<90?'just now':s<5400?Math.round(s/60)+' min ago':Math.round(s/3600)+' h ago'}
+function show(i){ if(!items.length) return; cur=(i+items.length)%items.length; const it=items[cur], r=it.r;
+ const clip=$('clip'); const img=new Image(); img.className='big'; img.alt='Clipping: '+(r.heading||'market report');
+ img.onload=()=>{ if(items[cur]!==it) return; clip.innerHTML=''; clip.appendChild(img); requestAnimationFrame(()=>img.classList.add('on'));
+  const pg=document.createElement('div'); pg.className='page'; const b=r.bbox;
+  pg.innerHTML='<img alt="Whole page" src="'+esc(it.base+'/full/!220,320/0/default.jpg')+'"><b style="left:'+b[0]*100+'%;top:'+b[1]*100+'%;width:'+(b[2]-b[0])*100+'%;height:'+(b[3]-b[1])*100+'%"></b>';
+  clip.appendChild(pg)};
+ img.onerror=()=>{const k=items.indexOf(it); if(k>=0){items.splice(k,1); if(cur>k)cur--; drawStrip()} if(items[cur]===undefined)cur=0};
+ img.src=crop(it.base,r.bbox,1100);
+ const place=r.place?.place?(r.place.place+(r.place.state?', '+r.place.state:'')):(r.market_place||'');
+ const date=it.info.date?it.info.date.toLocaleDateString(undefined,{year:'numeric',month:'long',day:'numeric'}):'';
+ const rows=(r.rows||[]).map(x=>'<tr><td>'+esc(x.commodity_text)+(x.grade_text?' <span class="g">'+esc(x.grade_text)+'</span>':'')+(x.section?'<br><span class="g">'+esc(x.section)+'</span>':'')+
+  '</td><td class="p">'+esc(x.price_text)+(x.per_text?' <span class="g">'+esc(x.per_text)+'</span>':'')+'</td></tr>').join('');
+ $('proof').innerHTML='<h2 class="paper"><a href="https://www.loc.gov/item/'+esc(it.info.lccn)+'/">'+esc(it.t)+'</a></h2>'+
+  '<div class="meta">'+esc(date)+(place?' · market at '+esc(place):'')+' · page '+esc(r.page_seq)+'</div>'+
+  (r.heading?'<p class="head">“'+esc(r.heading)+'”'+(r.source_text?' — '+esc(r.source_text):'')+'</p>':'')+
+  '<table>'+rows+'</table>'+
+  '<div class="by"><span>Transcribed by <b>'+esc(it.reader)+'</b></span><span id="ago">'+esc(ago(it.when))+'</span></div>';
+ document.querySelectorAll('.strip button').forEach((e,j)=>e.classList.toggle('cur',j===cur));
+}
+const HIDE=new Set(['claude','solo test']);
+function drawBoard(people){
+ const t={};
+ for(const p of people){const name=String(p.who||'').replace(/\s*\(.*$/,'').trim(); const low=name.toLowerCase(); const k=low.replace(/[^a-z0-9]+/g,'');
+  if(!k||HIDE.has(low)||/^claude (pilot|worker)\b/.test(low)) continue; const e=t[k]||(t[k]={name,done:0,day:0,last:0});
+  e.done+=p.done||0; e.day+=p.done_24h||0; const l=Date.parse(p.last||0)||0; if(l>e.last) e.last=l}
+ const rows=Object.values(t).filter(e=>e.done>0).sort((a,b)=>b.done-a.done); if(!rows.length) return;
+ const top=rows[0].done, now=Date.now();
+ const tr=(e,i)=>'<tr'+(i<3?' class="top"':'')+'><td class="rk">'+(i+1)+'</td><td class="nm">'+esc(e.name)+(now-e.last<9e5?'<span class="dot" title="working right now"></span>':'')+'</td><td class="n">'+e.done.toLocaleString()+'</td><td class="t'+(e.day?'':' z')+'">'+(e.day?'+'+e.day.toLocaleString():'–')+'</td></tr>';
+ $('nowct').textContent=rows.filter(e=>now-e.last<9e5).length;
+ const half=Math.ceil(rows.length/2), head='<thead><tr><th>#</th><th>Volunteer</th><th class="n">Issues</th><th class="t">Last 24h</th></tr></thead>';
+ $('board').innerHTML=[rows.slice(0,half),rows.slice(half)].filter(r=>r.length).map((r,j)=>'<table>'+head+'<tbody>'+r.map((e,i)=>tr(e,i+j*half)).join('')+'</tbody></table>').join('');
+ $('bnote').textContent=rows.length+' volunteers · red dot = working right now';
+}
+function drawStrip(){ $('strip').innerHTML=items.map((it,j)=>'<button type="button" data-i="'+j+'" title="'+esc(it.t+' · '+(it.r.heading||''))+'"><img loading="lazy" alt="" src="'+esc(crop(it.base,it.r.bbox,240))+'"></button>').join('');
+ document.querySelectorAll('.strip button').forEach((e,j)=>e.classList.toggle('cur',j===cur))}
+
+function setMode(m){mode=m; try{localStorage.setItem('mdl-mode',m)}catch(e){}
+ document.querySelectorAll('.mode button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.m===m)));
+ $('mnote').textContent=m==='live'?'real speed':'one every 6 seconds'; noteLag();
+ pinned=false; if(m==='live'&&items.length) show(0); if(m==='live'&&started){ lastApi=0; check() }}
+let started=false; setTimeout(()=>{started=true},0);
+$('strip').addEventListener('click',e=>{const b=e.target.closest('button'); if(!b)return; pinned=true; show(+b.dataset.i); clearTimeout(pinTimer); pinTimer=setTimeout(()=>{pinned=false},30000)});
+document.addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('button'))return; if(e.key==='ArrowRight'){pinned=true;show(cur+1)} if(e.key==='ArrowLeft'){pinned=true;show(cur-1)}});
+
+// slow: cycle through everything; live: flash each newly published report right away, then hold on the newest
+setInterval(()=>{ if(mode==='slow'&&!pinned&&items.length>1) show(cur+1) },SLOW);
+// live: each report appears LAG after the moment its reader actually finished it, so gaps and bursts match reality
+setInterval(()=>{ if(mode!=='live'||pinned) return; const now=Date.now(); let pick=null;
+ while(liveQ.length&&liveQ[0].when+LAG<=now) pick=liveQ.shift();
+ if(pick){const k=items.indexOf(pick); if(k>=0) show(k)} },250);
+setInterval(()=>{ const a=$('ago'); if(a&&items[cur]) a.textContent=ago(items[cur].when) },30000);
+// newspaper names: the project's Chronicling America title list (titles.json beside this page), loc.gov for any missing
+fetch('titles.json').then(r=>r.ok?r.json():{}).catch(()=>({})).then(m=>{ for(const k in m) if(!titles[k]) titles[k]=m[k];
+ for(const it of items) if(titles[it.info.lccn]) it.t=titles[it.info.lccn];
+ const a=document.querySelector('.paper a'); if(a&&items[cur]) a.textContent=items[cur].t;
+}).finally(()=>{ check(); setInterval(check,CHECK) });
+}
+</script>
+</body>
+</html>
