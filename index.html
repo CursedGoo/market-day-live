@@ -287,8 +287,13 @@ async function pumpTitles(){ if(tbusy||!tq.length) return; tbusy=true; const lcc
  }catch(e){}
  tbusy=false; setTimeout(pumpTitles,400)}
 const nameOf=lccn=>titles[lccn]||'Newspaper '+lccn;
-function crop(base,b,w){const p=.012,x0=Math.max(0,b[0]-p),y0=Math.max(0,b[1]-p),x1=Math.min(1,b[2]+p),y1=Math.min(1,b[3]+p);
- return base+'/pct:'+[x0,y0,x1-x0,y1-y0].map(v=>(v*100).toFixed(2)).join(',')+'/!'+w+','+w+'/0/default.jpg'}
+// The LoC image server sends a smeared, blown-up copy when asked for more pixels than the scan has,
+// so look up each page's real size (info.json, cached) and never ask for more than the original.
+const dims={};
+function pageDims(base){ return dims[base]||(dims[base]=fetch(base+'/info.json').then(r=>r.json()).then(j=>({w:j.width,h:j.height})).catch(()=>null)) }
+function crop(base,b,w,d){const p=.012,x0=Math.max(0,b[0]-p),y0=Math.max(0,b[1]-p),x1=Math.min(1,b[2]+p),y1=Math.min(1,b[3]+p);
+ const native=d&&Math.max((x1-x0)*d.w,(y1-y0)*d.h)<=w;
+ return base+'/pct:'+[x0,y0,x1-x0,y1-y0].map(v=>(v*100).toFixed(2)).join(',')+'/'+(native?'full':'!'+w+','+w)+'/0/default.jpg'}
 
 async function loadTask(d,fresh){
  const id=d.task_id, dir='results/market_local/'+id+'/';
@@ -299,7 +304,7 @@ async function loadTask(d,fresh){
   for(const r of reps.slice(0,3)) add({id,info,t,r,base:pages[r.page_seq],reader,when:Date.parse(d.done_at)||Date.now()},fresh);
  }catch(e){}
 }
-function add(it,fresh){items.unshift(it); if(cur>=0) cur++; if(items.length>MAXQ) items.length=MAXQ;
+function add(it,fresh){pageDims(it.base); items.unshift(it); if(cur>=0) cur++; if(items.length>MAXQ) items.length=MAXQ;
  drawStrip(); if(fresh){liveQ.push(it); liveQ.sort((a,b)=>a.when-b.when)} if(cur<0) show(0)}
 let LAG=0;
 function noteLag(){ if(mode==='live') $('mnote').textContent='real speed, replayed '+Math.max(1,Math.round(LAG/60000))+' min behind' }
@@ -362,7 +367,7 @@ function show(i){ if(!items.length) return; cur=(i+items.length)%items.length; c
   pg.innerHTML='<img alt="Whole page" src="'+esc(it.base+'/full/!220,320/0/default.jpg')+'"><b style="left:'+b[0]*100+'%;top:'+b[1]*100+'%;width:'+(b[2]-b[0])*100+'%;height:'+(b[3]-b[1])*100+'%"></b>';
   clip.appendChild(pg)};
  img.onerror=()=>{const k=items.indexOf(it); if(k>=0){items.splice(k,1); if(cur>k)cur--; drawStrip()} if(items[cur]===undefined)cur=0};
- img.src=crop(it.base,r.bbox,1100);
+ pageDims(it.base).then(d=>{ if(items[cur]===it) img.src=crop(it.base,r.bbox,1100,d) });
  const place=r.place?.place?(r.place.place+(r.place.state?', '+r.place.state:'')):(r.market_place||'');
  const date=it.info.date?it.info.date.toLocaleDateString(undefined,{year:'numeric',month:'long',day:'numeric'}):'';
  const rows=(r.rows||[]).map(x=>'<tr><td>'+esc(x.commodity_text)+(x.grade_text?' <span class="g">'+esc(x.grade_text)+'</span>':'')+(x.section?'<br><span class="g">'+esc(x.section)+'</span>':'')+
