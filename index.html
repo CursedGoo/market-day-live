@@ -10,7 +10,7 @@
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://cursedgoo.github.io/market-day-live/">
 <meta property="og:title" content="Market Day, Live">
-<meta property="og:description" content="Volunteers' AI is reading 288,000 small-town newspapers (1870–1922) to build the first town-by-town record of what farm goods sold for. Watch the price reports come in.">
+<meta property="og:description" content="Volunteers' AI is reading hundreds of thousands of small-town newspapers (1870–1922) to build the first town-by-town record of what farm goods sold for. Watch the price reports come in.">
 <meta property="og:image" content="https://cursedgoo.github.io/market-day-live/preview.png">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Market Day, Live: a newspaper-style page with a horse-race scoreboard and a 1916 market price clipping">
@@ -224,8 +224,8 @@ h1{text-shadow:0 0 22px #2fd8ff55,0 0 2px #2fd8ff40}
   <h1>Market Day, Live</h1>
   <div class="ear r"><span class="sc">Reading right now</span><b class="nowct" id="nowct">–</b><span class="mnote">volunteers at work · new clipping every 6 s</span></div>
  </div>
- <div class="date sc"><span id="volno">Vol. I</span><span id="today"></span><span>288,000 newspapers · 1870–1922</span><span>Price: free</span></div>
- <div class="deck"><p>Volunteers' AI is reading 288,000 small-town newspapers (1870–1922) to build the first town-by-town record of what farm goods sold for. Watch the price reports come in.</p>
+ <div class="date sc"><span id="volno">Vol. I</span><span id="today"></span><span><span class="tot">340,000</span> newspapers · 1870–1922</span><span>Price: free</span></div>
+ <div class="deck"><p>Volunteers' AI is reading <span class="tot">340,000</span> small-town newspapers (1870–1922) to build the first town-by-town record of what farm goods sold for. Watch the price reports come in.</p>
   <nav class="links"><a href="#join"><b>Join in</b></a><a href="https://nicholasdecker.substack.com/p/help-me-transcribe-every-newspaper">The project</a><a href="https://nicholasdecker.substack.com/">Nicholas Decker's Substack</a><a href="https://x.com/captgouda24">@captgouda24</a><a href="https://github.com/captgouda24/Newspaper-scans">Code &amp; data</a><span>Page by <a href="https://x.com/CursedGoo">@CursedGoo</a></span></nav></div>
 </header>
 <main>
@@ -236,7 +236,7 @@ h1{text-shadow:0 0 22px #2fd8ff55,0 0 2px #2fd8ff40}
  <div class="wide"><div class="kicker"><span>Late editions</span><span>click one to hold it</span></div><div class="strip" id="strip" aria-label="Recent clippings"></div></div>
  <section class="wide join" id="join" aria-labelledby="jh">
   <h2 id="jh">Lend your AI a hand</h2>
-  <p>If you pay for Claude or ChatGPT, your unused allowance can read newspapers while you sleep. Setup takes about 15 minutes.</p>
+  <p>If you pay for Claude, ChatGPT or Gemini, your unused allowance can read newspapers while you sleep. Setup takes about 15 minutes.</p>
   <ol>
    <li><b>Read the call for help:</b> Nicholas Decker's post <a href="https://nicholasdecker.substack.com/p/help-me-transcribe-every-newspaper">“Help Me Transcribe Every Newspaper Ad Ever”</a>.</li>
    <li><b>Get access:</b> make a free GitHub account, ask to be added to <a href="https://github.com/captgouda24/Newspaper-scans">the project</a> as the post explains, then accept GitHub's invitation email.</li>
@@ -259,7 +259,7 @@ h1{text-shadow:0 0 22px #2fd8ff55,0 0 2px #2fd8ff40}
  <div class="card"><button class="x" type="button" id="finx" aria-label="Close">×</button>
   <div class="extra">EXTRA! EXTRA!</div>
   <h2 id="finh">The reading is finished!</h2>
-  <p>Every one of the <b id="fincount">288,000</b> newspapers has been read. Thank you to every volunteer who lent their AI to the cause.</p>
+  <p>Every one of the <b id="fincount">340,000</b> newspapers has been read. Thank you to every volunteer who lent their AI to the cause.</p>
   <p>For the dataset and everything that comes next, follow Nicholas Decker:</p>
   <div class="row"><a href="https://nicholasdecker.substack.com/">His Substack</a><a href="https://x.com/captgouda24">@captgouda24 on X</a><button type="button" id="finplay">♪ Play the fanfare</button></div>
  </div>
@@ -347,6 +347,8 @@ function drawProgress(st){const m=st?.by_type?.market_local; if(!m) return;
  $('fill').style.width=(100*done/Math.max(1,all)).toFixed(1)+'%';
  $('progtxt').textContent=done.toLocaleString()+' finished · '+(all-done).toLocaleString()+' to go';
  $('volno').textContent='Vol. I · No. '+done.toLocaleString();
+ // the pile grows as the project adds newspapers: keep the headline total live, to the nearest thousand
+ if(all>1000) document.querySelectorAll('.tot').forEach(e=>e.textContent=(Math.round(all/1000)*1000).toLocaleString('en-US'));
  if((all>0&&all-done===0&&done>250000)||/[?&]finished\b/.test(location.search)) finale(done);
 }
 // the finale: once, when every issue is read (preview with ?finished)
@@ -407,6 +409,7 @@ function drawBoard(people){
   '<span class="track"><span class="horse" style="left:'+pct.toFixed(1)+'%" title="'+esc(e.name)+': '+e.done.toLocaleString()+' issues"><svg class="h" viewBox="0 0 64 40" style="--silk:hsl('+((i*137)%360)+' 70% 47%);animation-delay:-'+(i*.13%0.5).toFixed(2)+'s"><use href="#horse"/></svg>'+(on?'<span class="dust"></span>':'')+'</span></span>'+
   '<span class="n">'+e.done.toLocaleString()+'</span><span class="t'+(e.day?'':' z')+'">'+(e.day?'+'+e.day.toLocaleString():'–')+'</span></li>'};
  $('board').innerHTML='<div class="lane hdr" aria-hidden="true"><span class="rk">#</span><span class="who">Jockey</span><span class="track">Start <span>Finish</span></span><span class="n">Issues</span><span class="t">Last 24h</span></div><ol>'+rows.map(lane).join('')+'</ol>';
+ $('nowct').textContent=rows.filter(e=>now-e.last<9e5).length;
  $('bnote').textContent=rows.length+' horses in the field · galloping = reading right now · distance = √ issues finished';
 }
 function drawStrip(){ $('strip').innerHTML=items.map((it,j)=>'<button type="button" data-i="'+j+'" title="'+esc(it.t+' · '+(it.r.heading||''))+'"><img loading="lazy" alt="" src="'+esc(crop(it.base,it.r.bbox,240))+'"></button>').join('');
