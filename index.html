@@ -328,6 +328,20 @@ async function getStatus(){
   try{const r=await fetch('https://api.github.com/repos/'+REPO+'/contents/status.json?ref=queue-state',{headers:{Accept:'application/vnd.github.raw+json'}});
    apiLeft=+(r.headers.get('x-ratelimit-remaining')??apiLeft); if(r.ok) return await r.json()}catch(e){} }
  return getJSON('status.json')}
+// the latest batch can hold no price reports (other kinds of work, or a run of empty issues):
+// then look back through earlier copies of status.json, one API call to list them, the copies themselves from raw
+async function backfill(){
+ try{const r=await fetch('https://api.github.com/repos/'+REPO+'/commits?sha=queue-state&path=status.json&per_page=40');
+  if(!r.ok) return; const shas=(await r.json()).map(c=>c.sha).slice(1);
+  for(let i=0;i<shas.length&&items.length<6;i+=4){
+   const sts=await Promise.all(shas.slice(i,i+4).map(s=>fetch('https://raw.githubusercontent.com/'+REPO+'/'+s+'/status.json').then(x=>x.ok?x.json():null).catch(()=>null)));
+   const old=sts.flatMap(s=>(s&&s.recent_done)||[]).filter(d=>d.type==='market_local'&&d.items>0&&!seen.has(d.task_id))
+    .sort((a,b)=>Date.parse(a.done_at)-Date.parse(b.done_at));
+   for(const d of old) seen.add(d.task_id);
+   for(let j=0;j<old.length;j+=6) await Promise.all(old.slice(j,j+6).map(d=>loadTask(d,false)));
+  }
+ }catch(e){}
+}
 async function check(){
  if(busy) return; busy=true;
  try{const st=await getStatus(); drawProgress(st); if(st.people) drawBoard(st.people);
@@ -337,6 +351,7 @@ async function check(){
   // replay delay: far enough behind that every report in this batch is still in the future
   if(done.length){const need=Date.now()-Date.parse(done[0].done_at)+20000; if(need>LAG) LAG=need; noteLag()}
   for(let i=0;i<done.length;i+=6) await Promise.all(done.slice(i,i+6).map(d=>loadTask(d,true)));
+  if(first&&items.length<6) await backfill();
   if(!items.length&&$('wait')) $('wait').textContent='No price reports in the latest batch yet; checking every 20 seconds.';
   first=false;
  }catch(e){ if($('wait')) $('wait').textContent='Could not reach GitHub just now; retrying.' }
